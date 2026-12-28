@@ -1,0 +1,235 @@
+= nmdog(1)
+Lenik <nmdog@bodz.net>
+v{project-version}, {project-year}
+:doctype: manpage
+:manmanual: User Commands
+:mansource: nmdog
+:man-linkstyle: blue R <>
+:nofooter:
+
+== Name
+
+nmdog - NetworkManager connection watchdog
+
+== Synopsis
+
+*nmdog save* [_OPTION_]... [_CONNECTION_]...
+
+*nmdog load* [_OPTION_]... [_FILE_]
+
+*nmdog watch* [_OPTION_]... _FILE_
+
+*nmdog up* [_FILE_]...
+
+*nmdog down* [_FILE_]...
+
+*nmdog install* [_OPTION_]... [_FILE_]...
+
+*nmdog remove* [_FILE_]...
+
+== Description
+
+*nmdog* keeps a chosen set of NetworkManager connections online.
+A snapshot of the desired connections is created with *save*.
+*load* brings those connections up once, and *watch* checks them
+periodically and restores any that have gone down.
+
+*watch* also recovers NetworkManager itself: if the daemon is not running
+it starts *NetworkManager.service*, and if networking is disabled it turns
+networking back on.
+
+Connections are identified by UUID. If the UUID no longer exists, a single
+connection with the same name is used instead.
+
+== Commands
+
+=== save
+
+Write a JSON snapshot of NetworkManager connections to standard output,
+or to _FILE_ with *-o*.
+By default only active connections managed by NetworkManager are saved;
+loopback and externally managed connections (such as docker bridges) are
+skipped.
+
+A _CONNECTION_ argument selects a connection by exact name or UUID, even
+when it is inactive.
+
+*-o, --output*=_FILE_::
+  Write the snapshot to _FILE_.
+
+*-c, --name*=_PATTERN_::
+  Only save connections whose name matches the glob _PATTERN_. Repeatable.
+
+*-x, --exclude*=_PATTERN_::
+  Skip connections whose name matches the glob _PATTERN_. Repeatable.
+
+*-u, --uuid*=_UUID_::
+  Only save the connection with _UUID_, even if inactive. Repeatable.
+
+*-t, --type*=_TYPE_::
+  Only save connections of _TYPE_. Aliases such as *ethernet* and *wifi*
+  are accepted. Repeatable.
+
+*-d, --device*=_PATTERN_::
+  Only save connections on a device matching the glob _PATTERN_. Repeatable.
+
+*-a, --all*::
+  Include inactive connections.
+
+*--external*::
+  Include loopback and externally managed connections.
+
+*--autoconnect*::
+  Only save connections with autoconnect enabled.
+
+Repeated values of the same filter are combined with OR; different filters
+are combined with AND.
+
+=== load
+
+Bring up every connection in the snapshot that is not already active.
+With no _FILE_, or when _FILE_ is *-*, the snapshot is read from standard input.
+
+*-f, --force*::
+  Reactivate connections that are already up.
+
+=== watch
+
+Check the connections in _FILE_ every *--interval*.
+When a connection has been down for *--fault-threshold* consecutive checks,
+*nmdog* tries to bring it back up.
+After *--max-tries* attempts without the connection staying up, *nmdog*
+waits *--cooldown* before trying again.
+
+Devices that are unavailable (for example an unplugged cable) are waited
+on without using up attempts.
+The snapshot is reloaded on *SIGHUP* or when _FILE_ changes.
+
+*-i, --interval*=_TIME_::
+  Time between checks. Default *10s*.
+
+*-m, --max-tries*=_N_::
+  Recovery attempts per outage. *0* means unlimited. Default *5*.
+
+*-F, --fault-threshold*=_N_::
+  Consecutive failed checks before recovering. Default *2*.
+
+*-c, --cooldown*=_TIME_::
+  Wait after giving up before trying again. *0* never retries until the
+  connection comes back on its own. Default *5m*.
+
+*--once*::
+  Run a single check cycle and exit. Exits nonzero if any connection was down.
+
+=== Recovery options
+
+These apply to both *load* and *watch*.
+
+*-n, --dry-run*::
+  Only report what would be done.
+
+*-t, --timeout*=_TIME_::
+  Timeout for each *nmcli* operation. Default *30s*.
+
+*--skip-busy*::
+  Leave a device alone if another connection is active on it.
+
+*--no-restart-nm*::
+  Do not start *NetworkManager.service* when it is down.
+
+*--no-enable-networking*::
+  Do not re-enable disabled networking or radios.
+
+_TIME_ values accept the suffixes *ms*, *s*, *m* and *h*; plain numbers are seconds.
+
+== Common options
+
+*-v, --verbose*::
+  Show more verbose logging.
+
+*-q, --quiet*::
+  Only show errors.
+
+*-h, --help*::
+  Print a usage summary and exit successfully.
+
+*--version*::
+  Print version and license information and exit successfully.
+
+== Systemd services
+
+Each snapshot is watched by its own instance of the *nmdog@.service*
+template unit. The instance *nmdog@*_NAME_*.service* watches
+_/etc/nmdog/_NAME_.json_.
+
+*install* [_FILE_]...::
+  Enable the service for each _FILE_. A snapshot outside _/etc/nmdog_ is
+  copied there under its file name. With no _FILE_, enable a service for
+  every snapshot in _/etc/nmdog_.
+  *-f, --force* replaces an existing snapshot with the same name.
+  *--now* also starts the service.
+
+*remove* [_FILE_]...::
+  Stop and disable the service for each _FILE_, or all nmdog services when
+  no _FILE_ is given. Snapshot files are kept.
+
+*up* [_FILE_]...::
+  Start the service for each _FILE_, or all installed nmdog services when
+  no _FILE_ is given.
+
+*down* [_FILE_]...::
+  Stop the service for each _FILE_, or all running nmdog services when no
+  _FILE_ is given.
+
+----
+nmdog save > office.json
+sudo nmdog install office.json
+sudo nmdog up office.json
+journalctl -u nmdog@office.service -f
+----
+
+Watch options for all services are set with *NMDOG_OPTS* in
+_/etc/default/nmdog_. Options for a single service can be set in
+_/etc/nmdog/_NAME_.conf_.
+
+== Files
+
+_/etc/nmdog/_NAME_.json_::
+  Snapshot watched by *nmdog@*_NAME_*.service*.
+
+_/etc/nmdog/_NAME_.conf_::
+  Per-service configuration.
+
+_/etc/default/nmdog_::
+  Shared service configuration.
+
+== Exit status
+
+*0*::
+  Success.
+
+*1*::
+  An error occurred or a connection could not be restored.
+
+*2*::
+  Invalid command-line usage.
+
+== See also
+
+*nmcli*(1), *NetworkManager*(8)
+
+== Author
+
+Written by {project-author} <{project-email}>.
+
+== Copyright
+
+Copyright (C) {project-year}.
+License AGPL-3.0-or-later.
+This is free software: you are free to change and redistribute it under the
+terms of the GNU Affero General Public License.
+There is NO WARRANTY, to the extent permitted by law.
+See the LICENSE file in the source distribution for the full license text,
+including supplemental terms stating this project opposes AI exploitation and
+AI hegemony, and rejects mindless MIT-style licensing and politically naive
+BSD-style licensing.

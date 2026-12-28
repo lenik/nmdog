@@ -1,0 +1,19 @@
+Source: nmdog
+Section: net
+Priority: optional
+Maintainer: Lenik (谢继雷) <nmdog@bodz.net>
+Build-Depends: debhelper-compat (= 13), meson, ninja-build, python3, gettext, asciidoctor
+Standards-Version: 4.6.0
+Homepage: https://github.com/lenik/nmdog
+Rules-Requires-Root: no
+
+Package: nmdog
+Architecture: all
+Depends: 
+    python3, 
+    network-manager,
+    ${misc:Depends}
+Description: NetworkManager connection watchdog
+ nmdog records the NetworkManager connections that should stay online and
+ watches them from a systemd service. When a watched connection is brought
+ down or NetworkManager itself stops, nmdog brings it back up.

@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --buildsystem=meson --builddirectory=debian/build
+
+# The service needs a snapshot created by the administrator first.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start

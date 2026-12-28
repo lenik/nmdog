@@ -1,0 +1,4 @@
+nmdog 是一个service (systemd)
+用来检测 nm 是否在线. 
+有时候运维脚本误操作 会down/up connection 导致nm掉线
+nmdog的任务就是发现掉线并及时拉回来

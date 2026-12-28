@@ -1,0 +1,23 @@
+[Unit]
+Description=nmdog NetworkManager connection watchdog (%i)
+Documentation=man:nmdog(1)
+Wants=NetworkManager.service
+After=NetworkManager.service dbus.service
+
+[Service]
+Type=simple
+Environment=NMDOG_OPTS=
+EnvironmentFile=-@sysconfdir@/default/nmdog
+EnvironmentFile=-@confdir@/%i.conf
+ExecStart=@bindir@/nmdog watch $NMDOG_OPTS @confdir@/%i.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=10s
+KillMode=mixed
+TimeoutStopSec=60s
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

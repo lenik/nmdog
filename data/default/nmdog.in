@@ -1,0 +1,10 @@
+# Configuration for nmdog@.service instances.
+# Per-instance overrides can be placed in @confdir@/<name>.conf
+
+# Options passed to `nmdog watch`. See nmdog(1).
+#   --interval TIME         time between checks
+#   --max-tries N           recovery attempts per outage (0 = unlimited)
+#   --fault-threshold N     consecutive failed checks before recovering
+#   --cooldown TIME         wait after giving up before retrying (0 = never)
+#   --timeout TIME          timeout for each nmcli operation
+NMDOG_OPTS="--interval 10s --max-tries 5 --fault-threshold 2 --cooldown 5m"
