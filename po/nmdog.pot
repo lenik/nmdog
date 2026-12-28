@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 15:43+0800\n"
+"POT-Creation-Date: 2026-12-28 16:08+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -45,7 +45,7 @@ msgstr ""
 msgid "There is NO WARRANTY, to the extent permitted by law.\n"
 msgstr ""
 
-#: src/nmdog.py:81 src/nmdog_core.py:118
+#: src/nmdog.py:81 src/nmdog_core.py:116
 #, python-brace-format
 msgid "invalid duration: {value}"
 msgstr ""
@@ -55,510 +55,679 @@ msgstr ""
 msgid "expected an integer >= {min}: {value}"
 msgstr ""
 
-#: src/nmdog.py:101
+#: src/nmdog.py:108
 msgid "display this help and exit"
 msgstr ""
 
-#: src/nmdog.py:103
+#: src/nmdog.py:110
 msgid "show more verbose logging"
 msgstr ""
 
-#: src/nmdog.py:105
+#: src/nmdog.py:112
 msgid "show less logging messages"
 msgstr ""
 
-#: src/nmdog.py:111
+#: src/nmdog.py:118
 msgid "only report what would be done"
 msgstr ""
 
-#: src/nmdog.py:113
+#: src/nmdog.py:120
 msgid "timeout for each nmcli operation (default: 30s)"
 msgstr ""
 
-#: src/nmdog.py:115
-msgid "leave a device alone if another connection is active on it"
+#: src/nmdog.py:123
+msgid ""
+"leave any device alone if another connection is active on it (default: Wi-Fi "
+"only)"
 msgstr ""
 
-#: src/nmdog.py:117
+#: src/nmdog.py:125
+msgid "replace another connection active on the device, including Wi-Fi"
+msgstr ""
+
+#: src/nmdog.py:127
 msgid "do not start NetworkManager.service when it is down"
 msgstr ""
 
-#: src/nmdog.py:119
+#: src/nmdog.py:129
 msgid "do not re-enable disabled networking or radios"
 msgstr ""
 
-#: src/nmdog.py:128
+#: src/nmdog.py:138
 msgid ""
 "Watch NetworkManager connections and bring them back up when they go down."
 msgstr ""
 
-#: src/nmdog.py:129
+#: src/nmdog.py:139
 #, python-brace-format
 msgid "Report bugs to: <{email}>"
 msgstr ""
 
-#: src/nmdog.py:132
+#: src/nmdog.py:142
 msgid "output version information and exit"
 msgstr ""
 
-#: src/nmdog.py:136
+#: src/nmdog.py:146
 msgid "save NetworkManager connections to a snapshot"
 msgstr ""
 
-#: src/nmdog.py:137
+#: src/nmdog.py:147
 msgid ""
 "Save NetworkManager connections to a snapshot. By default only active "
 "connections managed by NetworkManager are saved."
 msgstr ""
 
-#: src/nmdog.py:140
+#: src/nmdog.py:150
 msgid "connection name or UUID to save, even if inactive"
 msgstr ""
 
-#: src/nmdog.py:142
+#: src/nmdog.py:152
 msgid "write the snapshot to FILE instead of standard output"
 msgstr ""
 
-#: src/nmdog.py:144
+#: src/nmdog.py:154
 msgid "only connections whose name matches PATTERN (glob, repeatable)"
 msgstr ""
 
-#: src/nmdog.py:146
+#: src/nmdog.py:156
 msgid "skip connections whose name matches PATTERN (glob, repeatable)"
 msgstr ""
 
-#: src/nmdog.py:148
+#: src/nmdog.py:158
 msgid "only the connection with UUID, even if inactive (repeatable)"
 msgstr ""
 
-#: src/nmdog.py:150
+#: src/nmdog.py:160
 msgid "only connections of TYPE, e.g. ethernet, wifi, bridge (repeatable)"
 msgstr ""
 
-#: src/nmdog.py:152
+#: src/nmdog.py:162
 msgid "only connections on a device matching PATTERN (glob, repeatable)"
 msgstr ""
 
-#: src/nmdog.py:154
+#: src/nmdog.py:164
 msgid "include inactive connections"
 msgstr ""
 
-#: src/nmdog.py:156
+#: src/nmdog.py:166
 msgid "include loopback and externally managed connections"
 msgstr ""
 
-#: src/nmdog.py:158
+#: src/nmdog.py:168
 msgid "only connections with autoconnect enabled"
 msgstr ""
 
-#: src/nmdog.py:161
+#: src/nmdog.py:170
+msgid "record a health check: gateway, HOST or tcp://HOST:PORT (repeatable)"
+msgstr ""
+
+#: src/nmdog.py:173
 msgid "bring up the connections in a snapshot"
 msgstr ""
 
-#: src/nmdog.py:162
+#: src/nmdog.py:174
 msgid ""
 "Bring up the connections recorded in a snapshot. With no FILE, or when FILE "
 "is -, read standard input."
 msgstr ""
 
-#: src/nmdog.py:164 src/nmdog.py:173
+#: src/nmdog.py:176 src/nmdog.py:185
 msgid "snapshot file"
 msgstr ""
 
-#: src/nmdog.py:166
+#: src/nmdog.py:178
 msgid "reactivate connections that are already up"
 msgstr ""
 
-#: src/nmdog.py:170
+#: src/nmdog.py:182
 msgid "continuously watch a snapshot and restore dropped connections"
 msgstr ""
 
-#: src/nmdog.py:171
+#: src/nmdog.py:183
 msgid ""
 "Continuously watch the connections in a snapshot and bring them back up when "
 "they go down."
 msgstr ""
 
-#: src/nmdog.py:175
+#: src/nmdog.py:187
 msgid "time between checks (default: 10s)"
 msgstr ""
 
-#: src/nmdog.py:178
+#: src/nmdog.py:190
 msgid ""
 "recovery attempts per outage before giving up; 0 means unlimited (default: 5)"
 msgstr ""
 
-#: src/nmdog.py:180
+#: src/nmdog.py:192
 msgid "consecutive failed checks before recovering (default: 2)"
 msgstr ""
 
-#: src/nmdog.py:182
+#: src/nmdog.py:194
 msgid "wait after giving up before trying again; 0 never retries (default: 5m)"
 msgstr ""
 
-#: src/nmdog.py:184
+#: src/nmdog.py:196
+msgid ""
+"health check for connections without their own: gateway, HOST or tcp://"
+"HOST:PORT"
+msgstr ""
+
+#: src/nmdog.py:198
+msgid "timeout for each health check (default: 2s)"
+msgstr ""
+
+#: src/nmdog.py:200
+msgid "delay after a NetworkManager event before checking (default: 2s)"
+msgstr ""
+
+#: src/nmdog.py:202
+msgid "only poll; do not listen to nmcli monitor events"
+msgstr ""
+
+#: src/nmdog.py:204
 msgid "run a single check cycle and exit"
 msgstr ""
 
-#: src/nmdog.py:188
+#: src/nmdog.py:208
 msgid "start nmdog systemd services"
 msgstr ""
 
-#: src/nmdog.py:189
+#: src/nmdog.py:209
 msgid ""
 "Start the nmdog service for FILE. With no FILE, start all installed nmdog "
 "services."
 msgstr ""
 
-#: src/nmdog.py:190
+#: src/nmdog.py:210
 msgid "stop nmdog systemd services"
 msgstr ""
 
-#: src/nmdog.py:191
+#: src/nmdog.py:211
 msgid ""
 "Stop the nmdog service for FILE. With no FILE, stop all running nmdog "
 "services."
 msgstr ""
 
-#: src/nmdog.py:192
+#: src/nmdog.py:212
 msgid "install nmdog systemd services"
 msgstr ""
 
-#: src/nmdog.py:193
+#: src/nmdog.py:213
 #, python-brace-format
 msgid ""
-"Install and enable the nmdog service for FILE. Snapshots outside {dir} are "
-"copied there. With no FILE, install every snapshot in {dir}."
+"Install and enable the nmdog service that watches FILE in place. With no "
+"FILE, install every snapshot registered in {dir}."
 msgstr ""
 
-#: src/nmdog.py:195
+#: src/nmdog.py:215
 msgid "remove nmdog systemd services"
 msgstr ""
 
-#: src/nmdog.py:196
+#: src/nmdog.py:216
 msgid ""
 "Stop and disable the nmdog service for FILE. With no FILE, remove all nmdog "
 "services. Snapshot files are kept."
 msgstr ""
 
-#: src/nmdog.py:201
+#: src/nmdog.py:221 src/nmdog.py:233 src/nmdog.py:247
 msgid "snapshot file or service name"
 msgstr ""
 
-#: src/nmdog.py:204
-msgid "replace an existing snapshot with the same name"
+#: src/nmdog.py:224
+msgid "replace an existing service with the same name"
 msgstr ""
 
-#: src/nmdog.py:206
+#: src/nmdog.py:226
+#, python-brace-format
+msgid "copy the snapshot into {dir} instead of watching it in place"
+msgstr ""
+
+#: src/nmdog.py:228
 msgid "start the service after installing it"
 msgstr ""
 
-#: src/nmdog.py:223 src/nmdog_core.py:603 src/nmdog_core.py:813
+#: src/nmdog.py:231
+msgid "show the state of nmdog services and their connections"
+msgstr ""
+
+#: src/nmdog.py:232
+msgid "Show the state of nmdog services and the connections they watch."
+msgstr ""
+
+#: src/nmdog.py:234
+msgid "print status as JSON"
+msgstr ""
+
+#: src/nmdog.py:237
+msgid "pause nmdog watchers during maintenance"
+msgstr ""
+
+#: src/nmdog.py:238
+msgid ""
+"Pause nmdog watchers so they do not restore connections. With no FILE, pause "
+"all watchers. With no TIME, stay paused until resumed."
+msgstr ""
+
+#: src/nmdog.py:241
+msgid "pause duration and snapshot files"
+msgstr ""
+
+#: src/nmdog.py:242
+msgid "note why watchers are paused"
+msgstr ""
+
+#: src/nmdog.py:245
+msgid "resume paused nmdog watchers"
+msgstr ""
+
+#: src/nmdog.py:246
+msgid "Resume paused nmdog watchers. With no FILE, resume all watchers."
+msgstr ""
+
+#: src/nmdog.py:264 src/nmdog_core.py:632 src/nmdog_watch.py:329
 msgid "NetworkManager is not running"
 msgstr ""
 
-#: src/nmdog.py:235
+#: src/nmdog.py:276
 msgid "no connections matched; use --all to include inactive connections"
 msgstr ""
 
-#: src/nmdog.py:243
+#: src/nmdog.py:286
 #, python-brace-format
 msgid "saved {n} connection(s) to {path}"
 msgstr ""
 
-#: src/nmdog.py:248
+#: src/nmdog.py:291
 #, python-brace-format
 msgid "saved {conn}"
 msgstr ""
 
-#: src/nmdog_core.py:207
+#: src/nmdog_core.py:208
 msgid "connection entry must be an object"
 msgstr ""
 
-#: src/nmdog_core.py:211
+#: src/nmdog_core.py:212
 msgid "connection entry needs an id or uuid"
 msgstr ""
 
-#: src/nmdog_core.py:215
+#: src/nmdog_core.py:216 src/nmdog_core.py:221
 #, python-brace-format
 msgid "invalid connection entry: {id}"
 msgstr ""
 
-#: src/nmdog_core.py:298
+#: src/nmdog_core.py:305
 #, python-brace-format
 msgid "command not found: {cmd}"
 msgstr ""
 
-#: src/nmdog_core.py:300
+#: src/nmdog_core.py:307
 #, python-brace-format
 msgid "command timed out: {cmd}"
 msgstr ""
 
-#: src/nmdog_core.py:324
+#: src/nmdog_core.py:331
 #, python-brace-format
 msgid "nmcli failed: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:472
+#: src/nmdog_core.py:496
 #, python-brace-format
 msgid "{source}: invalid snapshot: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:478
+#: src/nmdog_core.py:502
 #, python-brace-format
 msgid "{source}: unsupported snapshot version {version}"
 msgstr ""
 
-#: src/nmdog_core.py:484
+#: src/nmdog_core.py:508
 #, python-brace-format
 msgid "{source}: snapshot has no connections list"
 msgstr ""
 
-#: src/nmdog_core.py:490
+#: src/nmdog_core.py:514
 #, python-brace-format
 msgid "{source}: snapshot contains no connections"
 msgstr ""
 
-#: src/nmdog_core.py:503
+#: src/nmdog_core.py:527
 msgid "no FILE given and standard input is a terminal"
 msgstr ""
 
-#: src/nmdog_core.py:593
+#: src/nmdog_core.py:622
 #, python-brace-format
 msgid "[dry-run] would {action}"
 msgstr ""
 
-#: src/nmdog_core.py:606
+#: src/nmdog_core.py:635
 msgid "start NetworkManager.service"
 msgstr ""
 
-#: src/nmdog_core.py:608
+#: src/nmdog_core.py:637
 #, python-brace-format
 msgid "failed to start NetworkManager: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:614
+#: src/nmdog_core.py:643
 msgid "NetworkManager is still not running"
 msgstr ""
 
-#: src/nmdog_core.py:618 src/nmdog_core.py:813
+#: src/nmdog_core.py:647 src/nmdog_watch.py:329
 msgid "NetworkManager networking is disabled"
 msgstr ""
 
-#: src/nmdog_core.py:621
+#: src/nmdog_core.py:650
 msgid "enable networking"
 msgstr ""
 
-#: src/nmdog_core.py:623
+#: src/nmdog_core.py:652
 #, python-brace-format
 msgid "failed to enable networking: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:629
+#: src/nmdog_core.py:658
 msgid "networking is still disabled"
 msgstr ""
 
-#: src/nmdog_core.py:655
+#: src/nmdog_core.py:685
 msgid "enable wifi radio"
 msgstr ""
 
-#: src/nmdog_core.py:659
+#: src/nmdog_core.py:689
 #, python-brace-format
 msgid "failed to enable wifi radio: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:661
+#: src/nmdog_core.py:691
 msgid "enable wwan radio"
 msgstr ""
 
-#: src/nmdog_core.py:665
+#: src/nmdog_core.py:695
 #, python-brace-format
 msgid "failed to enable wwan radio: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:668
+#: src/nmdog_core.py:698
 #, python-brace-format
 msgid "set device {device} managed"
 msgstr ""
 
-#: src/nmdog_core.py:671
+#: src/nmdog_core.py:701
 #, python-brace-format
 msgid "failed to manage device {device}: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:675
+#: src/nmdog_core.py:705
 #, python-brace-format
 msgid "bring up {conn}"
 msgstr ""
 
-#: src/nmdog_core.py:678
+#: src/nmdog_core.py:708
 #, python-brace-format
 msgid "failed to bring up {conn}: {error}"
 msgstr ""
 
-#: src/nmdog_core.py:695 src/nmdog_core.py:846
+#: src/nmdog_core.py:725 src/nmdog_watch.py:369
 #, python-brace-format
 msgid "connection not found: {conn}"
 msgstr ""
 
-#: src/nmdog_core.py:699
+#: src/nmdog_core.py:729
 #, python-brace-format
 msgid "{conn} is already up"
 msgstr ""
 
-#: src/nmdog_core.py:703 src/nmdog_core.py:869
+#: src/nmdog_core.py:733 src/nmdog_watch.py:407
 #, python-brace-format
 msgid "skipping {conn}: device is in use by another connection"
 msgstr ""
 
-#: src/nmdog_core.py:754
+#: src/nmdog_pause.py:32
+msgid "paused until resumed"
+msgstr ""
+
+#: src/nmdog_pause.py:36
 #, python-brace-format
-msgid "{a} and {b} share device {device}"
+msgid "paused until {when} ({left} left)"
 msgstr ""
 
-#: src/nmdog_core.py:767
-#, python-brace-format
-msgid "{conn} is back online"
-msgstr ""
-
-#: src/nmdog_core.py:779
-#, python-brace-format
-msgid "retrying {conn} after cooldown"
-msgstr ""
-
-#: src/nmdog_core.py:790
-#, python-brace-format
-msgid "giving up on {conn} after {n} tries; retrying in {delay}"
-msgstr ""
-
-#: src/nmdog_core.py:793
-#, python-brace-format
-msgid "giving up on {conn} after {n} tries"
-msgstr ""
-
-#: src/nmdog_core.py:818 src/nmdog_core.py:880
-#, python-brace-format
-msgid "recovering {conn} (try {attempt})"
-msgstr ""
-
-#: src/nmdog_core.py:850
-#, python-brace-format
-msgid "{conn} is up"
-msgstr ""
-
-#: src/nmdog_core.py:857
-#, python-brace-format
-msgid "{conn} is activating"
-msgstr ""
-
-#: src/nmdog_core.py:865
-#, python-brace-format
-msgid "{conn}: device is unavailable, waiting"
-msgstr ""
-
-#: src/nmdog_core.py:873
-#, python-brace-format
-msgid "{conn} is down"
-msgstr ""
-
-#: src/nmdog_core.py:896
-#, python-brace-format
-msgid "{conn} did not stay up"
-msgstr ""
-
-#: src/nmdog_core.py:902
-#, python-brace-format
-msgid "watching {n} connection(s) every {interval}"
-msgstr ""
-
-#: src/nmdog_core.py:912
-#, python-brace-format
-msgid "reloaded {path}: {n} connection(s)"
-msgstr ""
-
-#: src/nmdog_core.py:915
-#, python-brace-format
-msgid "reload failed, keeping previous snapshot: {error}"
-msgstr ""
-
-#: src/nmdog_core.py:918
-msgid "stopping"
-msgstr ""
-
-#: src/nmdog_service.py:51
+#: src/nmdog_service.py:66 src/nmdog_service.py:231
 #, python-brace-format
 msgid "cannot derive a service name from {path}"
 msgstr ""
 
-#: src/nmdog_service.py:77 src/nmdog_service.py:105
+#: src/nmdog_service.py:105 src/nmdog_service.py:156
 #, python-brace-format
 msgid "systemctl {args} failed: {error}"
 msgstr ""
 
-#: src/nmdog_service.py:93
+#: src/nmdog_service.py:144
 #, python-brace-format
 msgid "skipping {path}: unsupported service name"
 msgstr ""
 
-#: src/nmdog_service.py:127
+#: src/nmdog_service.py:180 src/nmdog_service.py:185
 #, python-brace-format
 msgid "installed {path}"
 msgstr ""
 
-#: src/nmdog_service.py:132
+#: src/nmdog_service.py:193
+#, python-brace-format
+msgid "{unit} watches {known}, not {path}"
+msgstr ""
+
+#: src/nmdog_service.py:200
 #, python-brace-format
 msgid "no nmdog service for {path}; run `nmdog install {path}` first"
 msgstr ""
 
-#: src/nmdog_service.py:146
+#: src/nmdog_service.py:217
 #, python-brace-format
-msgid "{path} already exists; use --force to replace it"
+msgid "{unit} already watches {path}; use --force to replace it"
 msgstr ""
 
-#: src/nmdog_service.py:152
+#: src/nmdog_service.py:223
 #, python-brace-format
 msgid "copied {src} to {dest}"
 msgstr ""
 
-#: src/nmdog_service.py:173
+#: src/nmdog_service.py:229
+#, python-brace-format
+msgid "{path} is in a temporary directory; move it or use --copy"
+msgstr ""
+
+#: src/nmdog_service.py:233
+#, python-brace-format
+msgid "{unit} will watch {path}"
+msgstr ""
+
+#: src/nmdog_service.py:254
 #, python-brace-format
 msgid "no snapshots found in {dir}; pass a FILE to install"
 msgstr ""
 
-#: src/nmdog_service.py:178
+#: src/nmdog_service.py:268
 msgid "installed"
 msgstr ""
 
-#: src/nmdog_service.py:186
+#: src/nmdog_service.py:276
 #, python-brace-format
 msgid "no installed nmdog service for {path}"
 msgstr ""
 
-#: src/nmdog_service.py:190
+#: src/nmdog_service.py:280 src/nmdog_service.py:428
 msgid "no nmdog services installed"
 msgstr ""
 
-#: src/nmdog_service.py:192
+#: src/nmdog_service.py:293
 msgid "removed"
 msgstr ""
 
-#: src/nmdog_service.py:201
+#: src/nmdog_service.py:302
 msgid "no nmdog services installed; run `nmdog install [FILE]` first"
 msgstr ""
 
-#: src/nmdog_service.py:202
+#: src/nmdog_service.py:303
 msgid "started"
 msgstr ""
 
-#: src/nmdog_service.py:210
+#: src/nmdog_service.py:311 src/nmdog_service.py:368
 #, python-brace-format
 msgid "no nmdog service for {path}"
 msgstr ""
 
-#: src/nmdog_service.py:214
+#: src/nmdog_service.py:315
 msgid "no nmdog services running"
 msgstr ""
 
-#: src/nmdog_service.py:216
+#: src/nmdog_service.py:317
 msgid "stopped"
+msgstr ""
+
+#: src/nmdog_service.py:323 src/nmdog_service.py:336 src/nmdog_service.py:426
+msgid "all nmdog watchers"
+msgstr ""
+
+#: src/nmdog_service.py:337
+#, python-brace-format
+msgid "{who}: resumed"
+msgstr ""
+
+#: src/nmdog_service.py:339
+#, python-brace-format
+msgid "{who} is not paused"
+msgstr ""
+
+#: src/nmdog_service.py:341
+msgid "no nmdog watchers are paused"
+msgstr ""
+
+#: src/nmdog_service.py:343
+msgid "all nmdog watchers are still paused; run `nmdog resume` to resume them"
+msgstr ""
+
+#: src/nmdog_service.py:420
+msgid "running"
+msgstr ""
+
+#: src/nmdog_service.py:420
+msgid "not running"
+msgstr ""
+
+#: src/nmdog_service.py:422
+msgid "networking disabled"
+msgstr ""
+
+#: src/nmdog_service.py:432
+msgid "enabled"
+msgstr ""
+
+#: src/nmdog_service.py:432
+msgid "disabled"
+msgstr ""
+
+#: src/nmdog_service.py:435
+msgid "not installed"
+msgstr ""
+
+#: src/nmdog_service.py:436
+msgid "snapshot"
+msgstr ""
+
+#: src/nmdog_watch.py:46 src/nmdog_watch.py:54
+#, python-brace-format
+msgid "invalid health check: {target}"
+msgstr ""
+
+#: src/nmdog_watch.py:91
+#, python-brace-format
+msgid "no gateway on {device}; skipping health check"
+msgstr ""
+
+#: src/nmdog_watch.py:144
+#, python-brace-format
+msgid "cannot start nmcli monitor: {error}"
+msgstr ""
+
+#: src/nmdog_watch.py:231
+#, python-brace-format
+msgid "{a} and {b} share device {device}"
+msgstr ""
+
+#: src/nmdog_watch.py:252
+#, python-brace-format
+msgid "{conn} is back online"
+msgstr ""
+
+#: src/nmdog_watch.py:265
+#, python-brace-format
+msgid "retrying {conn} after cooldown"
+msgstr ""
+
+#: src/nmdog_watch.py:276
+#, python-brace-format
+msgid "giving up on {conn} after {n} tries; retrying in {delay}"
+msgstr ""
+
+#: src/nmdog_watch.py:279
+#, python-brace-format
+msgid "giving up on {conn} after {n} tries"
+msgstr ""
+
+#: src/nmdog_watch.py:301
+#, python-brace-format
+msgid "recovering {conn} (try {attempt})"
+msgstr ""
+
+#: src/nmdog_watch.py:317
+msgid "resumed"
+msgstr ""
+
+#: src/nmdog_watch.py:382
+#, python-brace-format
+msgid "{conn} is up"
+msgstr ""
+
+#: src/nmdog_watch.py:388
+#, python-brace-format
+msgid "{conn}: health check {target} failed"
+msgstr ""
+
+#: src/nmdog_watch.py:395
+#, python-brace-format
+msgid "{conn} is activating"
+msgstr ""
+
+#: src/nmdog_watch.py:403
+#, python-brace-format
+msgid "{conn}: device is unavailable, waiting"
+msgstr ""
+
+#: src/nmdog_watch.py:409
+#, python-brace-format
+msgid "{conn} is down"
+msgstr ""
+
+#: src/nmdog_watch.py:432
+#, python-brace-format
+msgid "{conn} did not stay up"
+msgstr ""
+
+#: src/nmdog_watch.py:477
+#, python-brace-format
+msgid "watching {n} connection(s) every {interval}"
+msgstr ""
+
+#: src/nmdog_watch.py:491
+#, python-brace-format
+msgid "reloaded {path}: {n} connection(s)"
+msgstr ""
+
+#: src/nmdog_watch.py:494
+#, python-brace-format
+msgid "reload failed, keeping previous snapshot: {error}"
+msgstr ""
+
+#: src/nmdog_watch.py:501
+msgid "stopping"
 msgstr ""

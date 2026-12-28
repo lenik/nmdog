@@ -7,9 +7,12 @@ After=NetworkManager.service dbus.service
 [Service]
 Type=simple
 Environment=NMDOG_OPTS=
+Environment=NMDOG_FILE=@confdir@/%i.json
+Environment=NMDOG_INSTANCE=%i
 EnvironmentFile=-@sysconfdir@/default/nmdog
 EnvironmentFile=-@confdir@/%i.conf
-ExecStart=@bindir@/nmdog watch $NMDOG_OPTS @confdir@/%i.json
+EnvironmentFile=-@confdir@/%i.env
+ExecStart=@bindir@/nmdog watch $NMDOG_OPTS ${NMDOG_FILE}
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=10s

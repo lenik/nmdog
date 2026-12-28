@@ -14,8 +14,6 @@ import socket
 import subprocess
 import sys
 import tempfile
-import threading
-import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -186,6 +184,7 @@ class Connection:
     state: str = ""
     autoconnect: bool = False
     port: bool = False
+    check: list = field(default_factory=list)
 
     @property
     def label(self) -> str:
@@ -199,6 +198,8 @@ class Connection:
         d = {"id": self.id, "uuid": self.uuid, "type": self.type, "device": self.device}
         if self.port:
             d["port"] = True
+        if self.check:
+            d["check"] = self.check[0] if len(self.check) == 1 else list(self.check)
         return d
 
     @classmethod
@@ -213,7 +214,13 @@ class Connection:
         device = d.get("device") or ""
         if not isinstance(ctype, str) or not isinstance(device, str):
             raise NmdogError(_("invalid connection entry: {id}").format(id=cid or uuid))
-        return cls(id=cid or uuid, uuid=uuid, type=ctype, device=device, port=bool(d.get("port")))
+        check = d.get("check") or []
+        if isinstance(check, str):
+            check = [check]
+        if not isinstance(check, list) or not all(isinstance(c, str) and c for c in check):
+            raise NmdogError(_("invalid connection entry: {id}").format(id=cid or uuid))
+        return cls(id=cid or uuid, uuid=uuid, type=ctype, device=device, port=bool(d.get("port")),
+                   check=list(check))
 
     @property
     def key(self) -> str:
@@ -407,6 +414,23 @@ class NetworkManager:
     def manage(self, device: str) -> Result:
         return self._nm("device", "set", device, "managed", "yes")
 
+    def gateway(self, device: str) -> str:
+        r = self._nm("-g", "IP4.GATEWAY,IP6.GATEWAY", "device", "show", device)
+        if not r.ok:
+            return ""
+        for line in r.out.splitlines():
+            value = unescape_terse(line.strip())
+            if value and value != "--":
+                return value
+        return ""
+
+    def ping(self, host: str, device: str, timeout: float) -> Result:
+        cmd = [os.environ.get("NMDOG_PING", "ping"), "-n", "-q", "-c", "1", "-W", str(max(1, int(round(timeout))))]
+        if device:
+            cmd += ["-I", device]
+        cmd += ["--", host]
+        return self.runner(cmd, timeout + 3)
+
     def start_daemon(self) -> Result:
         return self.runner([self.systemctl, "start", "NetworkManager.service"], self.timeout + 60)
 
@@ -579,7 +603,12 @@ class Policy:
     dry_run: bool = False
     restart_nm: bool = True
     enable_networking: bool = True
-    skip_busy: bool = False
+    skip_busy: Optional[bool] = None  # None: skip busy Wi-Fi devices only
+
+    def skips_busy(self, ctype: str) -> bool:
+        if self.skip_busy is None:
+            return normalize_type(ctype) == "802-11-wireless"
+        return self.skip_busy
 
 
 class Restorer:
@@ -642,7 +671,8 @@ class Restorer:
                 or (ctype in ("gsm", "cdma") and not g.wwan))
             if not radio_off:
                 return "unavailable"
-        if self.policy.skip_busy and dev.uuid and dev.uuid != cur.uuid and dev.connected:
+        if (dev.uuid and dev.uuid != cur.uuid and dev.connected
+                and self.policy.skips_busy(cur.type or saved.type)):
             return "busy"
         return None
 
@@ -699,229 +729,9 @@ def load(nm: NetworkManager, conns: list[Connection], log: Logger, policy: Polic
             log.info(_("{conn} is already up").format(conn=saved.label))
             continue
         reason = restorer.blocked(saved, cur, devices, g)
-        if reason == "busy":
+        if reason == "busy" and not force:
             log.warning(_("skipping {conn}: device is in use by another connection").format(conn=saved.label))
             continue
         if not restorer.bring_up(saved, cur, devices, g):
             failures += 1
     return 1 if failures else 0
-
-
-# ---------------------------------------------------------------------------
-# Watchdog
-# ---------------------------------------------------------------------------
-
-@dataclass
-class WatchConfig:
-    interval: float = 10.0
-    max_tries: int = 5
-    fault_threshold: int = 2
-    cooldown: float = 300.0
-
-
-@dataclass
-class Track:
-    faults: int = 0
-    tries: int = 0
-    activating: int = 0
-    exhausted_at: Optional[float] = None
-    status: str = ""
-
-
-class Watchdog:
-    def __init__(self, nm: NetworkManager, conns: list[Connection], log: Logger,
-                 policy: Policy, config: WatchConfig, clock: Callable[[], float] = time.monotonic):
-        self.nm = nm
-        self.log = log
-        self.policy = policy
-        self.config = config
-        self.clock = clock
-        self.restorer = Restorer(nm, log, policy)
-        self.tracks: dict[str, Track] = {}
-        self.nm_track = Track()
-        self.stop = threading.Event()
-        self.reload_requested = False
-        self.set_connections(conns)
-
-    def set_connections(self, conns: list[Connection]) -> None:
-        self.conns = restore_order(conns)
-        self.tracks = {c.key: self.tracks.get(c.key, Track()) for c in self.conns}
-        owners: dict[str, str] = {}
-        for c in self.conns:
-            if not c.device or normalize_type(c.type) in OVERLAY_TYPES:
-                continue
-            if c.device in owners:
-                self.log.warning(_("{a} and {b} share device {device}").format(
-                    a=owners[c.device], b=c.id, device=c.device))
-            owners.setdefault(c.device, c.id)
-
-    def _status(self, track: Track, status: str, level: int, msg: str) -> None:
-        if track.status != status:
-            self.log.log(level, msg)
-        else:
-            self.log.debug(msg)
-        track.status = status
-
-    def _healthy(self, track: Track, label: str) -> None:
-        if track.status and track.status not in ("up", "activating"):
-            self.log.info(_("{conn} is back online").format(conn=label))
-        track.faults = 0
-        track.tries = 0
-        track.activating = 0
-        track.exhausted_at = None
-        track.status = "up"
-
-    def _may_try(self, track: Track, label: str) -> bool:
-        cfg = self.config
-        if track.exhausted_at is not None:
-            if cfg.cooldown <= 0 or self.clock() - track.exhausted_at < cfg.cooldown:
-                return False
-            self.log.info(_("retrying {conn} after cooldown").format(conn=label))
-            track.tries = 0
-            track.exhausted_at = None
-        if cfg.max_tries > 0 and track.tries >= cfg.max_tries:
-            self._exhaust(track, label)
-            return False
-        return True
-
-    def _exhaust(self, track: Track, label: str) -> None:
-        track.exhausted_at = self.clock()
-        if self.config.cooldown > 0:
-            self.log.error(_("giving up on {conn} after {n} tries; retrying in {delay}").format(
-                conn=label, n=track.tries, delay=fmt_duration(self.config.cooldown)))
-        else:
-            self.log.error(_("giving up on {conn} after {n} tries").format(conn=label, n=track.tries))
-
-    def _record_failure(self, track: Track, label: str) -> None:
-        if self.config.max_tries > 0 and track.tries >= self.config.max_tries:
-            self._exhaust(track, label)
-
-    def _attempt_label(self, track: Track) -> str:
-        if self.config.max_tries > 0:
-            return f"{track.tries}/{self.config.max_tries}"
-        return str(track.tries)
-
-    def check_nm(self) -> Optional[General]:
-        g = self.nm.general()
-        label = "NetworkManager"
-        if g.running and g.networking:
-            self._healthy(self.nm_track, label)
-            return g
-        t = self.nm_track
-        t.faults += 1
-        state = "down" if not g.running else "disabled"
-        msg = _("NetworkManager is not running") if state == "down" else _("NetworkManager networking is disabled")
-        self._status(t, state, WARNING, msg)
-        if t.faults < self.config.fault_threshold or not self._may_try(t, label):
-            return None
-        t.tries += 1
-        self.log.info(_("recovering {conn} (try {attempt})").format(conn=label, attempt=self._attempt_label(t)))
-        g = self.restorer.ensure_nm(announce=False)
-        if g is None:
-            self._record_failure(t, label)
-            return None
-        return g
-
-    def tick(self) -> bool:
-        """Run one check cycle. Returns True when every watched connection is up."""
-        try:
-            g = self.check_nm()
-            if g is None:
-                return False
-            current = self.nm.connections()
-            devices = self.nm.devices()
-        except NmdogError as e:
-            self.log.error(str(e))
-            return False
-
-        all_up = True
-        for saved in self.conns:
-            if self.stop.is_set():
-                break
-            track = self.tracks[saved.key]
-            cur = resolve(saved, current)
-            if cur is None:
-                all_up = False
-                self._status(track, "missing", ERROR,
-                             _("connection not found: {conn}").format(conn=saved.label))
-                continue
-            if cur.up:
-                self._healthy(track, saved.label)
-                self.log.debug(_("{conn} is up").format(conn=saved.label))
-                continue
-
-            all_up = False
-            if cur.active and cur.state == "activating":
-                track.activating += 1
-                if track.activating <= max(3, self.config.fault_threshold):
-                    self._status(track, "activating", DEBUG, _("{conn} is activating").format(conn=saved.label))
-                    continue
-            else:
-                track.activating = 0
-
-            reason = self.restorer.blocked(saved, cur, devices, g)
-            if reason == "unavailable":
-                self._status(track, reason, WARNING,
-                             _("{conn}: device is unavailable, waiting").format(conn=saved.label))
-                continue
-            if reason == "busy":
-                self._status(track, reason, WARNING,
-                             _("skipping {conn}: device is in use by another connection").format(conn=saved.label))
-                continue
-
-            track.faults += 1
-            self._status(track, "down", WARNING, _("{conn} is down").format(conn=saved.label))
-            if track.faults < self.config.fault_threshold:
-                continue
-            if not self._may_try(track, saved.label):
-                continue
-
-            track.tries += 1
-            self.log.info(_("recovering {conn} (try {attempt})").format(
-                conn=saved.label, attempt=self._attempt_label(track)))
-            ok = self.restorer.bring_up(saved, cur, devices, g)
-            if not ok:
-                self._record_failure(track, saved.label)
-            if self.policy.dry_run:
-                continue
-            try:
-                current = self.nm.connections()
-                devices = self.nm.devices()
-            except NmdogError as e:
-                self.log.error(str(e))
-                return False
-            if ok:
-                after = resolve(saved, current)
-                if after is None or not (after.up or after.state == "activating"):
-                    self.log.warning(_("{conn} did not stay up").format(conn=saved.label))
-                    self._record_failure(track, saved.label)
-        return all_up
-
-    def run(self, path: Optional[str] = None) -> int:
-        stamp = _file_stamp(path) if path else None
-        self.log.info(_("watching {n} connection(s) every {interval}").format(
-            n=len(self.conns), interval=fmt_duration(self.config.interval)))
-        while not self.stop.is_set():
-            if path:
-                now = _file_stamp(path)
-                if self.reload_requested or (now is not None and now != stamp):
-                    self.reload_requested = False
-                    stamp = now
-                    try:
-                        self.set_connections(read_snapshot(path))
-                        self.log.info(_("reloaded {path}: {n} connection(s)").format(
-                            path=path, n=len(self.conns)))
-                    except NmdogError as e:
-                        self.log.error(_("reload failed, keeping previous snapshot: {error}").format(error=e))
-            self.tick()
-            self.stop.wait(self.config.interval)
-        self.log.info(_("stopping"))
-        return 0
-
-
-def _file_stamp(path: str):
-    try:
-        st = os.stat(path)
-    except OSError:
-        return None
-    return (st.st_ino, st.st_mtime_ns, st.st_size)

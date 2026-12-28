@@ -32,6 +32,7 @@ skipping loopback and externally managed ones.
 - `-a, --all` include inactive connections
 - `--external` include loopback and externally managed connections
 - `--autoconnect` only connections with autoconnect enabled
+- `--check TARGET` record a health check for the saved connections
 
 ### load
 
@@ -44,33 +45,49 @@ Reads a snapshot from FILE or stdin and brings up any connection that is down.
 - `-m, --max-tries N` recovery attempts per outage, `0` = unlimited (default `5`)
 - `-F, --fault-threshold N` consecutive failed checks before recovering (default `2`)
 - `-c, --cooldown TIME` wait after giving up before retrying (default `5m`)
+- `--check TARGET` health check: `gateway`, a host to ping, or `tcp://HOST:PORT`
+- `--check-timeout TIME` timeout for each health check (default `2s`)
+- `--debounce TIME` delay after a NetworkManager event (default `2s`)
+- `--no-monitor` only poll instead of listening to `nmcli monitor`
 - `--once` run one check cycle and exit
 
-`load` and `watch` also accept `--dry-run`, `--timeout`, `--skip-busy`,
-`--no-restart-nm` and `--no-enable-networking`.
+`watch` reacts to `nmcli monitor` events and falls back to polling every
+`--interval`. Health checks are off by default; when one fails, the connection
+is reactivated. A snapshot entry can also carry its own `"check"` field.
+
+`load` and `watch` also accept `--dry-run`, `--timeout`, `--no-restart-nm`
+and `--no-enable-networking`.
+
+If another connection is active on the same device, nmdog leaves Wi-Fi devices
+alone and takes over other devices. `--skip-busy` leaves every busy device
+alone, and `--takeover` takes over every busy device.
 
 ## systemd services
 
-Each snapshot gets its own `nmdog@NAME.service` instance, which watches
-`/etc/nmdog/NAME.json`.
+Each snapshot gets its own `nmdog@NAME.service` instance, which watches the
+snapshot file in place.
 
 ```bash
-nmdog save > office.json
-sudo nmdog install office.json   # enable the service (copies the snapshot to /etc/nmdog)
-sudo nmdog up office.json        # start it
-sudo nmdog down office.json      # stop it
-sudo nmdog remove office.json    # stop and disable it
+nmdog save > /srv/office.json
+sudo nmdog install /srv/office.json   # enable the service
+sudo nmdog up /srv/office.json        # start it
+nmdog status                          # show services and connections
+sudo nmdog down /srv/office.json      # stop it
+sudo nmdog remove /srv/office.json    # stop and disable it
 ```
 
-Leave out `FILE` to act on all nmdog services:
+Leave out `FILE` to act on all nmdog services. `nmdog install --now FILE` also
+starts the service, `--copy` stores a copy in `/etc/nmdog`, and `--force`
+replaces an existing service with the same name. `remove` keeps the snapshot
+files. `nmdog status --json` prints machine-readable output.
 
-- `nmdog install` installs every snapshot in `/etc/nmdog`
-- `nmdog up` starts all installed services
-- `nmdog down` stops all running services
-- `nmdog remove` removes all services
+### Maintenance
 
-`nmdog install --now FILE` also starts the service, and `--force` replaces an
-existing snapshot with the same name. `remove` keeps the snapshot files.
+```bash
+sudo nmdog pause 30m -r "switch upgrade"   # pause all watchers for 30 minutes
+sudo nmdog pause /srv/office.json          # pause one watcher until resumed
+sudo nmdog resume
+```
 
 Shared options live in `/etc/default/nmdog` (`NMDOG_OPTS`); per-service options
 go in `/etc/nmdog/NAME.conf`. A service reloads its snapshot automatically when
@@ -78,7 +95,7 @@ it changes. Logs: `journalctl -u 'nmdog@*' -f`.
 
 ## Repository layout
 
-- `src/` - Python sources (`nmdog.py` CLI and `nmdog_core.py` core logic, `nmdog_service.py` systemd control)
+- `src/` - Python sources (`nmdog.py` CLI, `nmdog_core.py` core logic, `nmdog_watch.py` watchdog, `nmdog_pause.py` pauses, `nmdog_service.py` systemd control)
 - `data/` - systemd unit and default service configuration
 - `tests/` - Python unit tests (`unittest`)
 - `debian/` - Debian packaging metadata
@@ -110,6 +127,12 @@ meson test -C /build
 ```
 
 Meson runs `python3 -m unittest discover` against `tests/test_*.py`.
+
+An integration test against real NetworkManager and systemd runs in Docker:
+
+```bash
+tests/integration/run.sh /build
+```
 
 ## i18n (gettext)
 

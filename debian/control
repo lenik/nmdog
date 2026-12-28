@@ -13,6 +13,7 @@ Depends:
     python3, 
     network-manager,
     ${misc:Depends}
+Recommends: iputils-ping
 Description: NetworkManager connection watchdog
  nmdog records the NetworkManager connections that should stay online and
  watches them from a systemd service. When a watched connection is brought

@@ -10,7 +10,9 @@ from unittest import mock
 
 import nmdog_core as cl
 import nmdog
+from nmdog_pause import ALL, PauseStore
 from nmdog_service import Services
+from nmdog_watch import WatchConfig, Watchdog, validate_check
 
 
 def esc(v: str) -> str:
@@ -23,6 +25,7 @@ class FakeNM:
         self.networking = True
         self.wifi = True
         self.fail_up = False
+        self.reachable = True
         self.calls: list[list[str]] = []
         self.conns = {
             "u-eth": dict(id="eth:main", type="802-3-ethernet", dev="eth0", up=True, auto=True),
@@ -38,12 +41,16 @@ class FakeNM:
 
     def __call__(self, cmd, timeout):
         self.calls.append(cmd)
+        if cmd[0] == "ping":
+            return cl.Result(0 if self.reachable else 1)
         if cmd[0] == "systemctl":
             self.running = True
             return cl.Result(0)
         args = cmd[5:]
         if not self.running:
             return cl.Result(8, "", "Error: NetworkManager is not running.")
+        if args[0] == "-g":
+            return cl.Result(0, "10.0.0.1\n\n")
         if args[-1] == "general":
             on = lambda b: "enabled" if b else "disabled"
             return cl.Result(0, f"running:connected:{on(self.networking)}:{on(self.wifi)}:enabled:enabled\n")
@@ -179,8 +186,8 @@ class LoadTests(Base):
 class WatchTests(Base):
     def dog(self, policy=None, **kw):
         self.now = 0.0
-        cfg = cl.WatchConfig(**kw)
-        return cl.Watchdog(self.nm, self.snapshot(), self.log, policy or cl.Policy(), cfg,
+        cfg = WatchConfig(**kw)
+        return Watchdog(self.nm, self.snapshot(), self.log, policy or cl.Policy(), cfg,
                            clock=lambda: self.now)
 
     def test_threshold_and_recovery(self):
@@ -242,6 +249,61 @@ class WatchTests(Base):
         self.fake.conns["u-other"] = dict(id="other", type="802-3-ethernet", dev="eth0", up=True, auto=False)
         d.tick()
         self.assertEqual(self.fake.ups(), [])
+
+
+class FeatureTests(Base):
+    dog = WatchTests.dog
+
+    def test_wifi_busy_default(self):
+        d = self.dog(fault_threshold=1)
+        self.fake.conns["u-wifi"]["up"] = False
+        self.fake.conns["u-other"] = dict(id="other", type="802-11-wireless", dev="wlan0", up=True, auto=False)
+        d.tick()
+        self.assertEqual(self.fake.ups(), [])
+        d.policy.skip_busy = False
+        d.tick()
+        self.assertEqual(self.fake.ups(), ["u-wifi"])
+
+    def test_ethernet_busy_default_takes_over(self):
+        d = self.dog(fault_threshold=1)
+        self.fake.conns["u-eth"]["up"] = False
+        self.fake.conns["u-other"] = dict(id="other", type="802-3-ethernet", dev="eth0", up=True, auto=False)
+        d.tick()
+        self.assertEqual(self.fake.ups(), ["u-eth"])
+
+    def test_health_check(self):
+        d = self.dog(fault_threshold=1, checks=["gateway"])
+        self.assertTrue(d.tick())
+        self.fake.reachable = False
+        self.assertFalse(d.tick())
+        self.assertEqual(self.fake.ups(), ["u-eth", "u-wifi"])
+        ping = [c for c in self.fake.calls if c[0] == "ping"][0]
+        self.assertEqual(ping[-1], "10.0.0.1")
+        self.assertIn("eth0", ping)
+
+    def test_snapshot_check(self):
+        c = cl.Connection("a", "b", check=["1.1.1.1"])
+        self.assertEqual(cl.Connection.from_dict(c.to_dict()).check, ["1.1.1.1"])
+        validate_check("tcp://example.com:443")
+        for bad in ("", "-x", "http://a", "tcp://a"):
+            with self.assertRaises(ValueError):
+                validate_check(bad)
+
+    def test_pause(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            now = [100.0]
+            store = PauseStore(tmp, clock=lambda: now[0])
+            d = self.dog(fault_threshold=1)
+            d.pauses, d.scope = store, "office"
+            store.set("office", 60)
+            self.fake.conns["u-eth"]["up"] = False
+            d.tick()
+            self.assertEqual(self.fake.ups(), [])
+            now[0] = 161
+            d.tick()
+            self.assertEqual(self.fake.ups(), ["u-eth"])
+            store.set(ALL)
+            self.assertIsNotNone(store.active("other"))
 
 
 class CliTests(Base):
@@ -307,6 +369,9 @@ class FakeSystemd:
             self.active.add(unit)
         elif verb == "stop":
             self.active.discard(unit)
+        elif verb == "show":
+            state = "active" if unit in self.active else "inactive"
+            return cl.Result(0, f"ActiveState={state}\nSubState=x\nUnitFileState=\n")
         elif verb == "list-units":
             return cl.Result(0, "".join(f"{u} loaded active running x\n" for u in sorted(self.active)))
         return cl.Result(0)
@@ -321,7 +386,9 @@ class ServiceTests(Base):
         self.conf = os.path.join(root, "conf")
         self.units = os.path.join(root, "units")
         self.sd = FakeSystemd(self.units)
-        self.svc = Services(self.log, confdir=self.conf, sysconfdir=root, runner=self.sd, unitdir=self.units)
+        self.svc = Services(self.log, confdir=self.conf, sysconfdir=root, runner=self.sd, unitdir=self.units,
+                            pauses=PauseStore(os.path.join(root, "run")))
+        self.svc.hidden_dirs = ()
         self.snap = cl.dump_snapshot(cl.make_snapshot(self.snapshot()))
 
     def file(self, name, text=None):
@@ -336,7 +403,8 @@ class ServiceTests(Base):
             self.svc.up([a])
         self.assertEqual(self.svc.install([a, b]), 0)
         self.assertTrue(os.path.exists(os.path.join(self.units, "nmdog@.service")))
-        self.assertTrue(os.path.exists(os.path.join(self.conf, "lab-1.json")))
+        self.assertEqual(str(self.svc.snapshot_path("lab-1")), b)
+        self.assertFalse(os.path.exists(os.path.join(self.conf, "lab-1.json")))
         self.assertEqual(self.svc.installed(), ["lab-1", "office"])
         self.assertEqual(self.sd.active, set())
 
@@ -354,18 +422,39 @@ class ServiceTests(Base):
         self.svc.remove([])
         self.assertEqual(self.svc.installed(), [])
         self.assertEqual(self.sd.active, set())
-        self.assertTrue(os.path.exists(os.path.join(self.conf, "office.json")))
+        self.assertTrue(os.path.exists(a))
 
-        self.svc.install([], now=True)
+        self.svc.install([a, b], now=True)
         self.assertEqual(len(self.sd.active), 2)
 
-    def test_conflict(self):
-        a = self.file("x.json")
+    def test_conflict_and_copy(self):
+        a = self.file("x y.json")
         self.svc.install([a])
-        self.file("x.json", self.snap + "\n")
+        self.assertEqual(str(self.svc.snapshot_path("x_y")), a)
+        os.mkdir(os.path.join(self.tmp.name, "d"))
+        b = self.file("d/x y.json")
         with self.assertRaises(cl.NmdogError):
-            self.svc.install([a])
-        self.assertEqual(self.svc.install([a], force=True), 0)
+            self.svc.install([b])
+        with self.assertRaises(cl.NmdogError):
+            self.svc.up([b])
+        self.assertEqual(self.svc.install([b], force=True, copy=True), 0)
+        self.assertEqual(str(self.svc.snapshot_path("x_y")), os.path.join(self.conf, "x_y.json"))
+
+    def test_status_and_pause(self):
+        a = self.file("office.json")
+        self.svc.install([a], now=True)
+        out = io.StringIO()
+        self.assertEqual(self.svc.status([], self.nm, out=out), 0)
+        self.assertIn("nmdog@office.service: active", out.getvalue())
+        self.svc.pause(["office"], 60, "maintenance")
+        self.fake.conns["u-eth"]["up"] = False
+        out = io.StringIO()
+        self.assertEqual(self.svc.status([a], self.nm, as_json=True, out=out), 1)
+        svc = json.loads(out.getvalue())["services"][0]
+        self.assertEqual(svc["paused"]["reason"], "maintenance")
+        self.assertEqual(svc["connections"][0]["state"], "down")
+        self.svc.resume([])
+        self.assertIsNone(self.svc.pauses.active("office"))
 
     def test_empty(self):
         with self.assertRaises(cl.NmdogError):

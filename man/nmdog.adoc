@@ -27,6 +27,12 @@ nmdog - NetworkManager connection watchdog
 
 *nmdog remove* [_FILE_]...
 
+*nmdog status* [*--json*] [_FILE_]...
+
+*nmdog pause* [*-r* _REASON_] [_TIME_] [_FILE_]...
+
+*nmdog resume* [_FILE_]...
+
 == Description
 
 *nmdog* keeps a chosen set of NetworkManager connections online.
@@ -82,6 +88,9 @@ when it is inactive.
 *--autoconnect*::
   Only save connections with autoconnect enabled.
 
+*--check*=_TARGET_::
+  Record a health check for each saved connection. See *Health checks*.
+
 Repeated values of the same filter are combined with OR; different filters
 are combined with AND.
 
@@ -105,6 +114,9 @@ Devices that are unavailable (for example an unplugged cable) are waited
 on without using up attempts.
 The snapshot is reloaded on *SIGHUP* or when _FILE_ changes.
 
+*watch* listens to *nmcli monitor* and checks shortly after a
+NetworkManager event. *--interval* remains the fallback polling period.
+
 *-i, --interval*=_TIME_::
   Time between checks. Default *10s*.
 
@@ -117,6 +129,18 @@ The snapshot is reloaded on *SIGHUP* or when _FILE_ changes.
 *-c, --cooldown*=_TIME_::
   Wait after giving up before trying again. *0* never retries until the
   connection comes back on its own. Default *5m*.
+
+*--check*=_TARGET_::
+  Health check for connections that do not define their own. Repeatable.
+
+*--check-timeout*=_TIME_::
+  Timeout for each health check. Default *2s*.
+
+*--debounce*=_TIME_::
+  Delay after a NetworkManager event before checking. Default *2s*.
+
+*--no-monitor*::
+  Only poll; do not listen to *nmcli monitor*.
 
 *--once*::
   Run a single check cycle and exit. Exits nonzero if any connection was down.
@@ -132,7 +156,11 @@ These apply to both *load* and *watch*.
   Timeout for each *nmcli* operation. Default *30s*.
 
 *--skip-busy*::
-  Leave a device alone if another connection is active on it.
+  Leave any device alone if another connection is active on it.
+  By default only Wi-Fi devices are left alone.
+
+*--takeover*::
+  Replace another connection active on the device, including Wi-Fi.
 
 *--no-restart-nm*::
   Do not start *NetworkManager.service* when it is down.
@@ -141,6 +169,22 @@ These apply to both *load* and *watch*.
   Do not re-enable disabled networking or radios.
 
 _TIME_ values accept the suffixes *ms*, *s*, *m* and *h*; plain numbers are seconds.
+
+== Health checks
+
+A health check verifies that an active connection actually works.
+If it fails, the connection is treated as down and reactivated.
+Checks are off by default. Set them with *--check* or with a *check*
+field (a string or a list) on a snapshot entry.
+
+*gateway*::
+  Ping the gateway of the connection's device.
+
+_HOST_::
+  Ping _HOST_ through the connection's device.
+
+*tcp://*_HOST_*:*_PORT_::
+  Open a TCP connection to _HOST_ on _PORT_.
 
 == Common options
 
@@ -159,14 +203,15 @@ _TIME_ values accept the suffixes *ms*, *s*, *m* and *h*; plain numbers are seco
 == Systemd services
 
 Each snapshot is watched by its own instance of the *nmdog@.service*
-template unit. The instance *nmdog@*_NAME_*.service* watches
-_/etc/nmdog/_NAME_.json_.
+template unit, named after the snapshot file.
 
 *install* [_FILE_]...::
-  Enable the service for each _FILE_. A snapshot outside _/etc/nmdog_ is
-  copied there under its file name. With no _FILE_, enable a service for
-  every snapshot in _/etc/nmdog_.
-  *-f, --force* replaces an existing snapshot with the same name.
+  Enable the service for each _FILE_. The service watches _FILE_ in place;
+  its path is recorded in _/etc/nmdog/_NAME_.env_.
+  With no _FILE_, enable a service for every snapshot registered in
+  _/etc/nmdog_.
+  *--copy* copies the snapshot to _/etc/nmdog/_NAME_.json_ instead.
+  *-f, --force* replaces an existing service with the same name.
   *--now* also starts the service.
 
 *remove* [_FILE_]...::
@@ -181,10 +226,25 @@ _/etc/nmdog/_NAME_.json_.
   Stop the service for each _FILE_, or all running nmdog services when no
   _FILE_ is given.
 
+*status* [_FILE_]...::
+  Show each service's state, pause state and the state of its connections.
+  *--json* prints JSON. Exits nonzero when a service or connection is not
+  healthy.
+
+*pause* [_TIME_] [_FILE_]...::
+  Pause the watchers for _FILE_, or all watchers when no _FILE_ is given.
+  Without _TIME_ the pause lasts until *resume*.
+  *-r, --reason* records why.
+
+*resume* [_FILE_]...::
+  Resume paused watchers.
+
 ----
-nmdog save > office.json
-sudo nmdog install office.json
-sudo nmdog up office.json
+nmdog save > /srv/office.json
+sudo nmdog install /srv/office.json
+sudo nmdog up /srv/office.json
+nmdog status
+sudo nmdog pause 30m -r maintenance
 journalctl -u nmdog@office.service -f
 ----
 
@@ -194,14 +254,21 @@ _/etc/nmdog/_NAME_.conf_.
 
 == Files
 
+_/etc/nmdog/_NAME_.env_::
+  Path of the snapshot watched by *nmdog@*_NAME_*.service*.
+
 _/etc/nmdog/_NAME_.json_::
-  Snapshot watched by *nmdog@*_NAME_*.service*.
+  Snapshot stored by *install --copy*.
 
 _/etc/nmdog/_NAME_.conf_::
   Per-service configuration.
 
 _/etc/default/nmdog_::
   Shared service configuration.
+
+_/run/nmdog/pause/_::
+  Pause state. Creating an empty _NAME_.json_ here pauses that watcher;
+  _.all.json_ pauses all watchers.
 
 == Exit status
 

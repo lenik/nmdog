@@ -1,3 +1,5 @@
 src/nmdog.py
 src/nmdog_core.py
 src/nmdog_service.py
+src/nmdog_watch.py
+src/nmdog_pause.py

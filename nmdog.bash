@@ -7,18 +7,18 @@ _nmdog()
 
 	for ((i = 1; i < cword; i++)); do
 		case ${words[i]} in
-			save|load|watch|up|down|install|remove) cmd=${words[i]}; break ;;
+			save|load|watch|up|down|install|remove|status|pause|resume) cmd=${words[i]}; break ;;
 		esac
 	done
 
 	local common='--verbose --quiet --help'
-	local recovery='--dry-run --timeout --skip-busy --no-restart-nm --no-enable-networking'
+	local recovery='--dry-run --timeout --skip-busy --takeover --no-restart-nm --no-enable-networking'
 
 	if [[ -z $cmd ]]; then
 		if [[ $cur == -* ]]; then
 			COMPREPLY=($(compgen -W "$common --version" -- "$cur"))
 		else
-			COMPREPLY=($(compgen -W 'save load watch up down install remove' -- "$cur"))
+			COMPREPLY=($(compgen -W 'save load watch up down install remove status pause resume' -- "$cur"))
 		fi
 		return
 	fi
@@ -41,17 +41,19 @@ _nmdog()
 				COMPREPLY=($(compgen -W 'ethernet wifi bridge bond team vlan vpn wireguard' -- "$cur"))
 			fi
 			return ;;
-		-i|--interval|-m|--max-tries|--max-try|-F|--fault-threshold|--cooldown|--timeout)
+		-i|--interval|-m|--max-tries|--max-try|-F|--fault-threshold|--cooldown|--timeout|--check|--check-timeout|--debounce|-r|--reason)
 			return ;;
 	esac
 
 	if [[ $cur == -* ]]; then
 		local opts
 		case $cmd in
-			save) opts='--output --name --exclude --uuid --type --device --all --external --autoconnect' ;;
+			save) opts='--output --name --exclude --uuid --type --device --all --external --autoconnect --check' ;;
 			load) opts="--force $recovery" ;;
-			install) opts='--force --now' ;;
-			watch) opts="--interval --max-tries --fault-threshold --cooldown --once $recovery" ;;
+			install) opts='--force --copy --now' ;;
+			status) opts='--json' ;;
+			pause) opts='--reason' ;;
+			watch) opts="--interval --max-tries --fault-threshold --cooldown --check --check-timeout --debounce --no-monitor --once $recovery" ;;
 		esac
 		COMPREPLY=($(compgen -W "$opts $common" -- "$cur"))
 		return

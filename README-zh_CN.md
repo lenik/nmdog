@@ -30,6 +30,7 @@ sudo nmdog watch --interval 10s --max-tries 5 connections.json
 - `-a, --all` 包含未激活的连接
 - `--external` 包含 loopback 和外部管理的连接
 - `--autoconnect` 只保存启用了自动连接的连接
+- `--check TARGET` 为保存的连接记录健康检查
 
 ### load
 
@@ -42,32 +43,45 @@ sudo nmdog watch --interval 10s --max-tries 5 connections.json
 - `-m, --max-tries N` 每次故障的最大恢复次数，`0` 表示不限（默认 `5`）
 - `-F, --fault-threshold N` 连续多少次检测到掉线后才恢复（默认 `2`）
 - `-c, --cooldown TIME` 放弃后等待多久再重试（默认 `5m`）
+- `--check TARGET` 健康检查：`gateway`、要 ping 的主机，或 `tcp://HOST:PORT`
+- `--check-timeout TIME` 每次健康检查的超时时间（默认 `2s`）
+- `--debounce TIME` 收到 NetworkManager 事件后的等待时间（默认 `2s`）
+- `--no-monitor` 只轮询，不监听 `nmcli monitor`
 - `--once` 只执行一轮检查后退出
 
-`load` 和 `watch` 还支持 `--dry-run`、`--timeout`、`--skip-busy`、
-`--no-restart-nm` 和 `--no-enable-networking`。
+`watch` 会响应 `nmcli monitor` 事件，并按 `--interval` 轮询作为兜底。
+健康检查默认关闭；检查失败时会重新激活该连接。快照条目也可以自带 `"check"` 字段。
+
+`load` 和 `watch` 还支持 `--dry-run`、`--timeout`、`--no-restart-nm`
+和 `--no-enable-networking`。
+
+如果同一设备上已有其他活动连接，nmdog 默认不处理 Wi-Fi 设备，其他设备则会被接管。
+`--skip-busy` 对所有被占用的设备都不处理，`--takeover` 则全部接管。
 
 ## systemd 服务
 
-每个快照对应一个 `nmdog@NAME.service` 实例，监控 `/etc/nmdog/NAME.json`。
+每个快照对应一个 `nmdog@NAME.service` 实例，直接监控原快照文件。
 
 ```bash
-nmdog save > office.json
-sudo nmdog install office.json   # 启用服务（快照会复制到 /etc/nmdog）
-sudo nmdog up office.json        # 启动
-sudo nmdog down office.json      # 停止
-sudo nmdog remove office.json    # 停止并禁用
+nmdog save > /srv/office.json
+sudo nmdog install /srv/office.json   # 启用服务
+sudo nmdog up /srv/office.json        # 启动
+nmdog status                          # 查看服务和连接状态
+sudo nmdog down /srv/office.json      # 停止
+sudo nmdog remove /srv/office.json    # 停止并禁用
 ```
 
-省略 `FILE` 时作用于所有 nmdog 服务：
+省略 `FILE` 时作用于所有 nmdog 服务。`nmdog install --now FILE` 会在安装后立即启动，
+`--copy` 会把快照复制到 `/etc/nmdog`，`--force` 会替换同名服务。
+`remove` 会保留快照文件。`nmdog status --json` 输出机器可读的结果。
 
-- `nmdog install` 为 `/etc/nmdog` 中的每个快照安装服务
-- `nmdog up` 启动所有已安装的服务
-- `nmdog down` 停止所有正在运行的服务
-- `nmdog remove` 移除所有服务
+### 维护
 
-`nmdog install --now FILE` 会在安装后立即启动，`--force` 会替换同名快照。
-`remove` 会保留快照文件。
+```bash
+sudo nmdog pause 30m -r "交换机升级"   # 暂停所有监控 30 分钟
+sudo nmdog pause /srv/office.json      # 暂停单个监控，直到手动恢复
+sudo nmdog resume
+```
 
 公共选项在 `/etc/default/nmdog` 中配置（`NMDOG_OPTS`），单个服务的选项放在
 `/etc/nmdog/NAME.conf`。快照文件变化时服务会自动重新加载。
@@ -75,7 +89,7 @@ sudo nmdog remove office.json    # 停止并禁用
 
 ## 仓库结构
 
-- `src/` - Python 源码（命令行 `nmdog.py` 与核心逻辑 `nmdog_core.py`、systemd 控制 `nmdog_service.py`）
+- `src/` - Python 源码（命令行 `nmdog.py`、核心逻辑 `nmdog_core.py`、看门狗 `nmdog_watch.py`、暂停 `nmdog_pause.py`、systemd 控制 `nmdog_service.py`）
 - `data/` - systemd 单元与默认服务配置
 - `tests/` - Python 单元测试（`unittest`）
 - `debian/` - Debian 打包元数据
@@ -107,6 +121,12 @@ meson test -C /build
 ```
 
 Meson 通过 `python3 -m unittest discover` 执行 `tests/test_*.py`。
+
+在 Docker 中使用真实的 NetworkManager 和 systemd 运行集成测试：
+
+```bash
+tests/integration/run.sh /build
+```
 
 ## i18n（gettext）
 

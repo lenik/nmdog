@@ -69,25 +69,17 @@ nmdog_exe = custom_target(
     install_dir: bindir,
 )
 
-nmdog_core_mod = custom_target(
-    'nmdog_core',
-    input: 'src/nmdog_core.py',
-    output: 'nmdog_core.py',
-    command: ['cp', '@INPUT@', '@OUTPUT@'],
-    build_by_default: true,
-    install: true,
-    install_dir: datadir / meson.project_name(),
-)
-
-nmdog_service_mod = custom_target(
-    'nmdog_service',
-    input: 'src/nmdog_service.py',
-    output: 'nmdog_service.py',
-    command: ['cp', '@INPUT@', '@OUTPUT@'],
-    build_by_default: true,
-    install: true,
-    install_dir: datadir / meson.project_name(),
-)
+foreach mod : ['nmdog_core', 'nmdog_watch', 'nmdog_pause', 'nmdog_service']
+    custom_target(
+        mod,
+        input: 'src' / mod + '.py',
+        output: mod + '.py',
+        command: ['cp', '@INPUT@', '@OUTPUT@'],
+        build_by_default: true,
+        install: true,
+        install_dir: datadir / meson.project_name(),
+    )
+endforeach
 
 unit_conf = configuration_data()
 unit_conf.set('bindir', bindir)

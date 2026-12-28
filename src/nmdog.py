@@ -23,8 +23,6 @@ from nmdog_core import (  # noqa: E402
     NetworkManager,
     NmdogError,
     Policy,
-    WatchConfig,
-    Watchdog,
     _,
     dump_snapshot,
     init_i18n,
@@ -35,7 +33,9 @@ from nmdog_core import (  # noqa: E402
     read_snapshot,
     write_file_atomic,
 )
-from nmdog_service import Services  # noqa: E402
+from nmdog_pause import PauseStore  # noqa: E402
+from nmdog_service import Services, instance_name  # noqa: E402
+from nmdog_watch import WatchConfig, Watchdog, validate_check  # noqa: E402
 
 
 VERSION = "@VERSION@"
@@ -96,6 +96,13 @@ def _int(minimum: int):
     return conv
 
 
+def _check(value: str) -> str:
+    try:
+        return validate_check(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e))
+
+
 def _common() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(add_help=False)
     p.add_argument("-h", "--help", action="help", help=_("display this help and exit"))
@@ -111,8 +118,11 @@ def _recovery_options(p: argparse.ArgumentParser) -> None:
                    help=_("only report what would be done"))
     p.add_argument("-t", "--timeout", type=_duration(1), default=30.0, metavar="TIME",
                    help=_("timeout for each nmcli operation (default: 30s)"))
-    p.add_argument("--skip-busy", action="store_true",
-                   help=_("leave a device alone if another connection is active on it"))
+    busy = p.add_mutually_exclusive_group()
+    busy.add_argument("--skip-busy", dest="skip_busy", action="store_const", const=True, default=None,
+                      help=_("leave any device alone if another connection is active on it (default: Wi-Fi only)"))
+    busy.add_argument("--takeover", dest="skip_busy", action="store_const", const=False,
+                      help=_("replace another connection active on the device, including Wi-Fi"))
     p.add_argument("--no-restart-nm", action="store_true",
                    help=_("do not start NetworkManager.service when it is down"))
     p.add_argument("--no-enable-networking", action="store_true",
@@ -156,6 +166,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help=_("include loopback and externally managed connections"))
     s.add_argument("--autoconnect", action="store_true",
                    help=_("only connections with autoconnect enabled"))
+    s.add_argument("--check", action="append", type=_check, default=[], metavar="TARGET",
+                   help=_("record a health check: gateway, HOST or tcp://HOST:PORT (repeatable)"))
 
     l = sub.add_parser("load", add_help=False, parents=[common],
                        help=_("bring up the connections in a snapshot"),
@@ -180,6 +192,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help=_("consecutive failed checks before recovering (default: 2)"))
     w.add_argument("-c", "--cooldown", type=_duration(), default=300.0, metavar="TIME",
                    help=_("wait after giving up before trying again; 0 never retries (default: 5m)"))
+    w.add_argument("--check", action="append", type=_check, default=[], metavar="TARGET",
+                   help=_("health check for connections without their own: gateway, HOST or tcp://HOST:PORT"))
+    w.add_argument("--check-timeout", type=_duration(allow_zero=False), default=2.0, metavar="TIME",
+                   help=_("timeout for each health check (default: 2s)"))
+    w.add_argument("--debounce", type=_duration(allow_zero=False), default=2.0, metavar="TIME",
+                   help=_("delay after a NetworkManager event before checking (default: 2s)"))
+    w.add_argument("--no-monitor", action="store_true",
+                   help=_("only poll; do not listen to nmcli monitor events"))
     w.add_argument("--once", action="store_true",
                    help=_("run a single check cycle and exit"))
     _recovery_options(w)
@@ -190,8 +210,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("down", _("stop nmdog systemd services"),
          _("Stop the nmdog service for FILE. With no FILE, stop all running nmdog services.")),
         ("install", _("install nmdog systemd services"),
-         _("Install and enable the nmdog service for FILE. Snapshots outside {dir} are copied there. "
-           "With no FILE, install every snapshot in {dir}.").format(dir=CONFDIR)),
+         _("Install and enable the nmdog service that watches FILE in place. "
+           "With no FILE, install every snapshot registered in {dir}.").format(dir=CONFDIR)),
         ("remove", _("remove nmdog systemd services"),
          _("Stop and disable the nmdog service for FILE. With no FILE, remove all nmdog services. "
            "Snapshot files are kept.")),
@@ -201,9 +221,30 @@ def build_parser() -> argparse.ArgumentParser:
         c.add_argument("files", nargs="*", metavar="FILE", help=_("snapshot file or service name"))
         if name == "install":
             c.add_argument("-f", "--force", action="store_true",
-                           help=_("replace an existing snapshot with the same name"))
+                           help=_("replace an existing service with the same name"))
+            c.add_argument("--copy", action="store_true",
+                           help=_("copy the snapshot into {dir} instead of watching it in place").format(dir=CONFDIR))
             c.add_argument("--now", action="store_true",
                            help=_("start the service after installing it"))
+
+    st = sub.add_parser("status", add_help=False, parents=[common],
+                        help=_("show the state of nmdog services and their connections"),
+                        description=_("Show the state of nmdog services and the connections they watch."))
+    st.add_argument("files", nargs="*", metavar="FILE", help=_("snapshot file or service name"))
+    st.add_argument("--json", action="store_true", help=_("print status as JSON"))
+
+    pa = sub.add_parser("pause", add_help=False, parents=[common],
+                        help=_("pause nmdog watchers during maintenance"),
+                        description=_("Pause nmdog watchers so they do not restore connections. "
+                                      "With no FILE, pause all watchers. With no TIME, stay paused until resumed."),
+                        usage="nmdog pause [-h] [-r REASON] [TIME] [FILE ...]")
+    pa.add_argument("args", nargs="*", metavar="TIME|FILE", help=_("pause duration and snapshot files"))
+    pa.add_argument("-r", "--reason", default="", metavar="REASON", help=_("note why watchers are paused"))
+
+    rs = sub.add_parser("resume", add_help=False, parents=[common],
+                        help=_("resume paused nmdog watchers"),
+                        description=_("Resume paused nmdog watchers. With no FILE, resume all watchers."))
+    rs.add_argument("files", nargs="*", metavar="FILE", help=_("snapshot file or service name"))
     return parser
 
 
@@ -234,6 +275,8 @@ def cmd_save(args, log: Logger) -> int:
     if not chosen:
         raise NmdogError(_("no connections matched; use --all to include inactive connections"))
     nm.fill_details(chosen)
+    for c in chosen:
+        c.check = list(args.check)
     text = dump_snapshot(make_snapshot(chosen))
     if args.output and args.output != "-":
         try:
@@ -261,17 +304,20 @@ def cmd_watch(args, log: Logger) -> int:
     if threshold is None:
         threshold = 1 if args.once else 2
     cfg = WatchConfig(interval=args.interval, max_tries=args.max_tries,
-                      fault_threshold=threshold, cooldown=args.cooldown)
+                      fault_threshold=threshold, cooldown=args.cooldown,
+                      monitor=not args.no_monitor, debounce=args.debounce,
+                      checks=args.check, check_timeout=args.check_timeout)
     nm = NetworkManager(timeout=args.timeout)
-    dog = Watchdog(nm, conns, log, _policy(args), cfg)
+    scope = os.environ.get("NMDOG_INSTANCE") or (None if args.file == "-" else instance_name(args.file))
+    dog = Watchdog(nm, conns, log, _policy(args), cfg, pauses=PauseStore(), scope=scope)
     if args.once:
         return 0 if dog.tick() else 1
 
     def on_stop(signum, frame):
-        dog.stop.set()
+        dog.request_stop()
 
     def on_hup(signum, frame):
-        dog.reload_requested = True
+        dog.request_reload()
 
     signal.signal(signal.SIGTERM, on_stop)
     signal.signal(signal.SIGINT, on_stop)
@@ -283,7 +329,19 @@ def cmd_service(args, log: Logger) -> int:
     exe = os.path.abspath(sys.argv[0]) if os.sep in sys.argv[0] else str(_here / "nmdog")
     svc = Services(log, confdir=CONFDIR, sysconfdir=SYSCONFDIR, exe=exe)
     if args.command == "install":
-        return svc.install(args.files, force=args.force, now=args.now)
+        return svc.install(args.files, force=args.force, now=args.now, copy=args.copy)
+    if args.command == "status":
+        return svc.status(args.files, NetworkManager(), as_json=args.json)
+    if args.command == "pause":
+        rest = list(args.args)
+        duration = None
+        if rest and not os.path.exists(rest[0]):
+            try:
+                duration = parse_duration(rest[0])
+                rest.pop(0)
+            except ValueError:
+                pass
+        return svc.pause(rest, duration, args.reason)
     return getattr(svc, args.command)(args.files)
 
 

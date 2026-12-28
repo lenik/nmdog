@@ -7,4 +7,7 @@
 #   --fault-threshold N     consecutive failed checks before recovering
 #   --cooldown TIME         wait after giving up before retrying (0 = never)
 #   --timeout TIME          timeout for each nmcli operation
+#   --check TARGET          health check (gateway, HOST, tcp://HOST:PORT)
+#   --skip-busy             never replace another connection on a device
+#   --takeover              always replace another connection on a device
 NMDOG_OPTS="--interval 10s --max-tries 5 --fault-threshold 2 --cooldown 5m"

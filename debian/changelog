@@ -1,3 +1,15 @@
+nmdog (0.1.0) unstable; urgency=medium
+
+  * Add pause and resume commands for maintenance windows.
+  * Add status command showing services and watched connections.
+  * Add optional health checks (gateway, ping, TCP).
+  * React to nmcli monitor events for faster recovery.
+  * Leave busy Wi-Fi devices alone by default; add --takeover.
+  * install now watches the snapshot in place; --copy keeps the old behavior.
+  * Add a Docker integration test with real NetworkManager and systemd.
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Mon, 28 Dec 2026 16:08:12 +0800
+
 nmdog (0.0.1) unstable; urgency=medium
 
   * Initial release of nmdog, a NetworkManager connection watchdog.
